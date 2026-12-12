@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import { IndianRupee, Layers, Award, Users } from "lucide-react";
 import { Transaction } from "@/types/ledger";
 
