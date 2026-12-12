@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { X } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { CATEGORIES, CategoryType } from "@/types/ledger";
@@ -16,9 +16,7 @@ export default function AddEntryModal({
   onClose,
   onSuccess,
 }: AddEntryModalProps) {
-  const today = new Date().toISOString().split("T")[0];
-
-  const [entryDate, setEntryDate] = useState(today);
+  const [entryDate, setEntryDate] = useState("");
   const [serviceName, setServiceName] = useState("");
   const [category, setCategory] = useState<CategoryType>("Xerox & Print");
   const [quantity, setQuantity] = useState("1");
@@ -26,16 +24,26 @@ export default function AddEntryModal({
   const [handledBy, setHandledBy] = useState("Aman");
   const [loading, setLoading] = useState(false);
 
+  // React 19 ESLint এবং Next.js 16 Prerender—দুটো থেকেই সেফ থাকার জন্য
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const today = new Date().toISOString().split("T")[0];
+      setEntryDate((prev) => prev || today);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const finalDate = entryDate || new Date().toISOString().split("T")[0];
     if (!serviceName || !amount || !handledBy.trim()) return;
 
     setLoading(true);
     const { error } = await supabase.from("transactions").insert([
       {
-        entry_date: entryDate,
+        entry_date: finalDate,
         service_name: serviceName.trim(),
         category,
         quantity: Number(quantity) || 1,
