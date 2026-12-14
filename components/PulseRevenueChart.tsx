@@ -35,6 +35,8 @@ export default function PulseRevenueChart({
   const pulseData = useMemo(() => {
     if (!transactions || transactions.length === 0) return [];
 
+    let rawItems: { label: string; fullLabel: string; revenue: number }[] = [];
+
     // 1. DAY
     if (timeframe === "1d") {
       const map: Record<string, number> = {};
@@ -55,21 +57,18 @@ export default function PulseRevenueChart({
       const endMs = Date.UTC(ey, em - 1, ed);
       const oneDayMs = 24 * 60 * 60 * 1000;
 
-      const allDays = [];
       for (let ms = startMs; ms <= endMs; ms += oneDayMs) {
         const dateStr = new Date(ms).toISOString().split("T")[0];
         const [, m, day] = dateStr.split("-");
-        allDays.push({
+        rawItems.push({
           label: `${day}/${m}`,
           fullLabel: `Date: ${dateStr}`,
           revenue: map[dateStr] || 0,
         });
       }
-      return allDays;
     }
-
     // 2. WEEK
-    if (timeframe === "1w") {
+    else if (timeframe === "1w") {
       const weekMap: Record<string, number> = {};
       transactions.forEach((t) => {
         const ws = getWeekStartUTC(t.entry_date);
@@ -89,54 +88,66 @@ export default function PulseRevenueChart({
       const endMs = Date.UTC(ey, em - 1, ed);
       const oneWeekMs = 7 * 24 * 60 * 60 * 1000;
 
-      const allWeeks = [];
       let weekCounter = 1;
       for (let ms = startMs; ms <= endMs; ms += oneWeekMs) {
         const wsStr = new Date(ms).toISOString().split("T")[0];
-        allWeeks.push({
+        rawItems.push({
           label: `W${weekCounter}`,
           fullLabel: `Week ${weekCounter} (From ${wsStr})`,
           revenue: weekMap[wsStr] || 0,
         });
         weekCounter++;
       }
-      return allWeeks;
+    }
+    // 3. MONTH
+    else {
+      const monthNames: Record<string, string> = {
+        "01": "Jan",
+        "02": "Feb",
+        "03": "Mar",
+        "04": "Apr",
+        "05": "May",
+        "06": "Jun",
+        "07": "Jul",
+        "08": "Aug",
+        "09": "Sep",
+        "10": "Oct",
+        "11": "Nov",
+        "12": "Dec",
+      };
+      const monthMap: Record<string, number> = {};
+      transactions.forEach((t) => {
+        if (t.entry_date && t.entry_date.length >= 7) {
+          const ym = t.entry_date.slice(0, 7);
+          monthMap[ym] = (monthMap[ym] || 0) + Number(t.amount || 0);
+        }
+      });
+
+      rawItems = Object.entries(monthMap)
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([ym, total]) => {
+          const [y, m] = ym.split("-");
+          return {
+            label: `${monthNames[m] || m} '${y.slice(2)}`,
+            fullLabel: `${monthNames[m] || m} ${y}`,
+            revenue: total,
+          };
+        });
     }
 
-    // 3. MONTH
-    const monthNames: Record<string, string> = {
-      "01": "Jan",
-      "02": "Feb",
-      "03": "Mar",
-      "04": "Apr",
-      "05": "May",
-      "06": "Jun",
-      "07": "Jul",
-      "08": "Aug",
-      "09": "Sep",
-      "10": "Oct",
-      "11": "Nov",
-      "12": "Dec",
-    };
-    const monthMap: Record<string, number> = {};
-    transactions.forEach((t) => {
-      if (t.entry_date && t.entry_date.length >= 7) {
-        const ym = t.entry_date.slice(0, 7);
-        monthMap[ym] = (monthMap[ym] || 0) + Number(t.amount || 0);
-      }
+    // প্রতিটি পয়েন্ট পর্যন্ত চলমান গড় (Running Average) হিসাব করা
+    let cumulativeSum = 0;
+    return rawItems.map((item, idx) => {
+      cumulativeSum += item.revenue;
+      return {
+        ...item,
+        runningAvg: Math.round(cumulativeSum / (idx + 1)),
+      };
     });
-
-    return Object.entries(monthMap)
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([ym, total]) => {
-        const [y, m] = ym.split("-");
-        return {
-          label: `${monthNames[m] || m} '${y.slice(2)}`,
-          fullLabel: `${monthNames[m] || m} ${y}`,
-          revenue: total,
-        };
-      });
   }, [transactions, timeframe]);
+
+  const currentAverage =
+    pulseData.length > 0 ? pulseData[pulseData.length - 1].runningAvg : 0;
 
   return (
     <div className="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-100 min-w-0">
@@ -146,7 +157,7 @@ export default function PulseRevenueChart({
             Revenue Pulse Tracker
           </h3>
           <p className="text-[11px] sm:text-xs text-slate-400 truncate">
-            Continuous growth pulse (
+            Growth pulse & running average (
             {timeframe === "1d"
               ? "Daily"
               : timeframe === "1w"
@@ -155,17 +166,25 @@ export default function PulseRevenueChart({
             scale)
           </p>
         </div>
-        <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full shrink-0">
-          <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse" />
-          Live Pulse
-        </span>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {currentAverage > 0 && (
+            <span className="bg-amber-50 border border-amber-200/80 text-amber-700 px-2.5 py-1 rounded-full text-[11px] sm:text-xs font-semibold">
+              Avg: ₹{currentAverage.toLocaleString("en-IN")}
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full">
+            <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse" />
+            Live Pulse
+          </span>
+        </div>
       </div>
 
       <div className="h-56 sm:h-64 w-full">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart
             data={pulseData}
-            margin={{ top: 10, right: 8, left: -20, bottom: 0 }}
+            margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
           >
             <defs>
               <linearGradient id="pulseGradient" x1="0" y1="0" x2="0" y2="1">
@@ -201,9 +220,9 @@ export default function PulseRevenueChart({
               labelFormatter={(label, payload) =>
                 payload?.[0]?.payload?.fullLabel || label
               }
-              formatter={(value) => [
+              formatter={(value, name) => [
                 `₹${Number(value || 0).toLocaleString("en-IN")}`,
-                "Revenue",
+                name === "runningAvg" ? "Running Avg" : "Revenue",
               ]}
             />
             <Area
@@ -213,6 +232,8 @@ export default function PulseRevenueChart({
               strokeWidth={2.5}
               fillOpacity={1}
               fill="url(#pulseGradient)"
+              animationDuration={450}
+              animationEasing="ease-in-out"
               dot={{
                 r: timeframe === "1d" ? 2 : 4,
                 fill: "#10b981",
@@ -224,6 +245,17 @@ export default function PulseRevenueChart({
                 stroke: "#fff",
                 strokeWidth: 2,
               }}
+            />
+            <Area
+              type="monotone"
+              dataKey="runningAvg"
+              stroke="#f59e0b"
+              strokeWidth={2}
+              strokeDasharray="4 4"
+              fillOpacity={0}
+              dot={false}
+              animationDuration={450}
+              animationEasing="ease-in-out"
             />
           </AreaChart>
         </ResponsiveContainer>
