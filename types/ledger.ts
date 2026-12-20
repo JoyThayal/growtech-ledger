@@ -3,7 +3,8 @@ export type CategoryType =
   | "Govt/Online"
   | "Lamination & Photo"
   | "Transfer & Bill"
-  | "Stationery";
+  | "Stationery"
+  | "Repairing";
 
 export type TimeframeType = "1d" | "1w" | "1m";
 
@@ -24,6 +25,7 @@ export const CATEGORIES: CategoryType[] = [
   "Lamination & Photo",
   "Transfer & Bill",
   "Stationery",
+  "Repairing",
 ];
 
 export const CATEGORY_COLORS: Record<CategoryType, string> = {
@@ -32,4 +34,5 @@ export const CATEGORY_COLORS: Record<CategoryType, string> = {
   "Lamination & Photo": "#f59e0b",
   "Transfer & Bill": "#8b5cf6",
   Stationery: "#ec4899",
+  Repairing: "#ef4444",
 };
